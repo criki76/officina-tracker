@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="it">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Officina Tracker — iPad</title>
+
+    <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+    <!-- Sheet toggles -->
+    <input id="sheetActions" class="sheetToggle" type="checkbox" />
+    <input id="sheetPdf" class="sheetToggle" type="checkbox" />
+    <input id="sheetManual" class="sheetToggle" type="checkbox" />
+    <input id="sheetCloseWork" class="sheetToggle" type="checkbox" />
+    <input id="sheetEndDay" class="sheetToggle" type="checkbox" />
+
+    <div class="app">
+        <!-- TOP BAR -->
+        <header class="topbar" role="banner">
+            <div class="brand">
+                <div class="brand__mark">
+                    <img src="img/logo-meccanica-futura.png" alt="Meccanica Futura" />
+                </div>
+                <div class="brand__text">
+                    <div class="brand__name">Officina Tracker</div>
+                    <div class="brand__sub">iPad • reparto</div>
+                </div>
+            </div>
+
+            <div class="now">
+                <div class="status status--live" aria-label="Stato: in lavorazione">
+                    <span class="status__pulse" aria-hidden="true"></span> Lavorazione in corso
+                </div>
+
+                <div class="clockBlock">
+                    <div class="clockBlock__time">16:23</div>
+                    <div class="clockBlock__date">Ven 6 feb</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN -->
+        <main class="main" role="main">
+            <!-- LEFT: STATO + COMMESSE -->
+            <section class="stack" aria-label="Stato e commesse">
+                <section class="card card--hero" aria-label="Stato attuale">
+                    <div class="heroTop">
+                        <div class="heroLeft">
+                            <div class="eyebrow">STATO</div>
+                            <div class="heroTitle">
+                                <span class="pill pill--live">LIVE</span>
+                                <span class="heroTitle__text">Piazzamento attivo</span>
+                            </div>
+                            <div id="heroStatusText" class="heroSub"></div>
+                        </div>
+
+                        <!-- HERO VIZ (solo CNC, niente vecchi viz__spark/viz__rail/viz__glow) -->
+                        <div class="heroViz" aria-hidden="true">
+                            <div class="viz__frame">
+                                <div class="cnc">
+                                    <div class="cnc__bed"></div>
+                                    <div class="cnc__path"></div>
+
+                                    <div class="cnc__tool">
+                                        <div class="cnc__bit"></div>
+                                        <div class="cnc__spark"></div>
+                                        <div class="cnc__spark cnc__spark--b"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="jobs" aria-label="Commesse collegate">
+                        <div class="jobsHead">
+                            <div class="jobsTitle">Commesse collegate</div>
+                            <div id="jobsCount" class="jobsPill">0</div>
+                        </div>
+
+                        <div id="activeJobsList"></div>
+                    </div>
+
+                    <div class="ctaRow">
+                        <label class="btn btn--primary btn--xl" for="sheetActions">AZIONI</label>
+                        <div class="ctaHint">Un solo bottone. Il resto lo scegli dopo.</div>
+                    </div>
+                </section>
+
+                <!-- KPIs compatti -->
+                <section class="card card--compact" aria-label="Dettagli rapidi">
+                    <div class="compactRow">
+                        <div class="compactItem">
+                            <div class="compactK">Tempo sessione</div>
+                            <div id="kpiSession" class="compactV">2h 10m</div>
+                        </div>
+                        <div class="compactItem">
+                            <div class="compactK">Manuale oggi</div>
+                            <div id="kpiManual" class="compactV">20m</div>
+                        </div>
+                        <div class="compactItem">
+                            <div class="compactK">Totale oggi</div>
+                            <div id="kpiTotal" class="compactV">2h 30m</div>
+                        </div>
+                    </div>
+                    <div class="compactNote">
+                        “Fine giornata” esporta il registro di oggi. Le commesse non completate restano <b>Da riprendere domani</b>.
+                    </div>
+                </section>
+            </section>
+
+            <!-- RIGHT: STORICO GIORNATA -->
+            <aside class="card card--side" aria-label="Storico giornata">
+                <div class="sideHead">
+                    <div>
+                        <div class="eyebrow">OGGI</div>
+                        <div class="sideTitle">Storico giornata</div>
+                        <div class="sideSub">Commesse lavorate + tempo totale (sessione + manuale)</div>
+                    </div>
+
+                    <div class="sideActions">
+                        <button class="btn btn--ghost btn--sm" type="button">Filtra</button>
+                        <button class="btn btn--ghost btn--sm" type="button">Export</button>
+                    </div>
+                </div>
+
+                <div class="history">
+                    <div class="historyRow historyRow--head">
+                        <div>Commessa</div>
+                        <div class="historyCenter">Stato</div>
+                        <div class="historyRight">Totale</div>
+                    </div>
+
+                    <div id="historyList"></div>
+
+                    <div class="divider"></div>
+
+                    <div class="totalsBox">
+                        <div class="totalsRow">
+                            <span class="totalsK">Totale giornata</span>
+                            <span id="totalDayValue" class="totalsV">0m</span>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="bottombar" role="contentinfo">
+            <label class="btn btn--ghost" for="sheetActions">Azioni</label>
+            <label class="btn btn--danger" for="sheetEndDay">Fine giornata</label>
+        </footer>
+
+        <!-- SHEET: ACTIONS -->
+        <div class="sheet sheet--actions" role="dialog" aria-modal="true" aria-label="Azioni">
+            <label class="sheet__backdrop" for="sheetActions" aria-hidden="true"></label>
+
+            <div class="sheet__panel">
+                <div class="sheet__top">
+                    <div>
+                        <div class="eyebrow">AZIONI</div>
+                        <div class="sheet__title">Cosa vuoi fare?</div>
+                        <div class="sheet__sub">Scegli un’azione. UI guidata, zero caos.</div>
+                    </div>
+                    <label class="x" for="sheetActions" aria-label="Chiudi">✕</label>
+                </div>
+
+                <div class="sheet__content">
+                    <div class="actionGrid">
+                        <label class="actionBtn actionBtn--start">
+                <div class="actionBtn__icon" aria-hidden="true">??</div>
+                <div class="actionBtn__text">
+                  <div class="actionBtn__title">Inizio giornata</div>
+                  <div class="actionBtn__sub">Azzera timer e prepara nuova sessione</div>
+                </div>
+              </label>
+
+                        <label class="actionBtn">
+                <div class="actionBtn__icon" aria-hidden="true">??</div>
+                <div class="actionBtn__text">
+                  <div class="actionBtn__title">Carica nuova commessa</div>
+                  <div class="actionBtn__sub">Importa da PDF o crea manualmente</div>
+                </div>
+              </label>
+                        <label class="actionBtn" for="sheetPdf">
+                <div class="actionBtn__icon" aria-hidden="true">📄</div>
+                <div class="actionBtn__text">
+                  <div class="actionBtn__title">Aggiungi PDF</div>
+                  <div class="actionBtn__sub">Collega una commessa alla sessione</div>
+                </div>
+              </label>
+
+                        <label class="actionBtn" for="sheetManual">
+                <div class="actionBtn__icon" aria-hidden="true">✍️</div>
+                <div class="actionBtn__text">
+                  <div class="actionBtn__title">Aggiungi tempo manuale</div>
+                  <div class="actionBtn__sub">CAM • taglio • preparazione</div>
+                </div>
+              </label>
+
+                        <label class="actionBtn actionBtn--ok" for="sheetCloseWork">
+                <div class="actionBtn__icon" aria-hidden="true">✅</div>
+                <div class="actionBtn__text">
+                  <div class="actionBtn__title">Chiudi lavorazione</div>
+                  <div class="actionBtn__sub">Chiude la sessione attuale (non la giornata)</div>
+                </div>
+              </label>
+
+                        <button id="btnPause" class="actionBtn" type="button">
+    <div class="actionBtn__icon" id="pauseIcon" aria-hidden="true">?</div>
+    <div class="actionBtn__text">
+        <div id="pauseTitle" class="actionBtn__title">Pausa</div>
+        <div id="pauseSub" class="actionBtn__sub">Metti in pausa la sessione</div>
+    </div>
+</button>
+
+                        <label class="actionBtn actionBtn--danger" for="sheetEndDay">
+                <div class="actionBtn__icon" aria-hidden="true">🏁</div>
+                <div class="actionBtn__text">
+                  <div class="actionBtn__title">Fine giornata</div>
+                  <div class="actionBtn__sub">Esporta registro (commesse restano aperte)</div>
+                </div>
+              </label>
+                    </div>
+
+                    <div class="note">
+                        Con JS: quando apri uno sheet, gli altri si chiudono automaticamente.
+                    </div>
+                </div>
+
+                <div class="sheet__actions">
+                    <label class="btn btn--ghost" for="sheetActions">Chiudi</label>
+                    <button id="btnActionsOk" class="btn btn--primary" type="button">Ok</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SHEET: PDF -->
+        <div class="sheet sheet--pdf" role="dialog" aria-modal="true" aria-label="Aggiungi PDF">
+            <label class="sheet__backdrop" for="sheetPdf" aria-hidden="true"></label>
+
+            <div class="sheet__panel">
+                <div class="sheet__top">
+                    <div>
+                        <div class="eyebrow">PDF</div>
+                        <div class="sheet__title">Aggiungi commessa alla sessione</div>
+                        <div class="sheet__sub">Puoi caricare anche un secondo PDF (lavorazioni simili / stesso piazzamento).</div>
+                    </div>
+                    <label class="x" for="sheetPdf" aria-label="Chiudi">✕</label>
+                </div>
+
+                <div class="sheet__content">
+                    <div class="field">
+                        <div class="field__label">Seleziona PDF cartiglio</div>
+                        <label class="fileBtn" for="pdfInput">
+                Scegli file PDF
+                <span class="fileBtn__sub">Dal dispositivo (iPad)</span>
+              </label>
+                        <input id="pdfInput" class="fileInput" type="file" accept="application/pdf" />
+                        <div class="fileInfo" id="pdfFileInfo">Nessun PDF selezionato</div>
+                    </div>
+
+                    <div class="preview">
+                        <div class="preview__head">
+                            <div class="preview__title">Anteprima dati (da PDF)</div>
+                            <button id="btnEditPreview" class="preview__pill">Modifica</button>
+                        </div>
+
+                        <div class="grid2">
+                            <div class="kv">
+                                <div class="kv__k">Codice</div>
+                                <div id="pvCode" class="kv__v code">-</div>
+                                <input id="editCode" class="editInput hidden" />
+                            </div>
+
+                            <div class="kv">
+                                <div class="kv__k">Pezzi</div>
+                                <div id="pvPieces" class="kv__v">-</div>
+                                <input id="editPieces" type="number" class="editInput hidden" />
+                            </div>
+
+                            <div class="kv span2">
+                                <div class="kv__k">Descrizione</div>
+                                <div id="pvDesc" class="kv__v">-</div>
+                                <input id="editDesc" class="editInput hidden" />
+                            </div>
+                        </div>
+
+                        <div class="note">In futuro: pulsante “Modifica” se il PDF non viene letto bene.</div>
+                    </div>
+                </div>
+
+                <div class="sheet__actions">
+                    <label class="btn btn--ghost" for="sheetPdf">Annulla</label>
+                    <button id="btnAddPdf" class="btn btn--primary" type="button">Aggiungi</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SHEET: MANUAL -->
+        <div class="sheet sheet--manual" role="dialog" aria-modal="true" aria-label="Tempo manuale">
+            <label class="sheet__backdrop" for="sheetManual" aria-hidden="true"></label>
+
+            <div class="sheet__panel">
+                <div class="sheet__top">
+                    <div>
+                        <div class="eyebrow">TEMPO MANUALE</div>
+                        <div class="sheet__title">Aggiungi tempo</div>
+                        <div class="sheet__sub">Somma tempo dichiarato alla commessa (separato dal tempo sessione).</div>
+                    </div>
+                    <label class="x" for="sheetManual" aria-label="Chiudi">✕</label>
+                </div>
+
+                <div class="sheet__content">
+                    <div class="grid2">
+                        <div class="field">
+                            <label class="field__label" for="jobSelect">Commessa</label>
+                            <select id="jobSelect" class="select">
+                  <option>#25062F10 — Braccio Sostegno</option>
+                  <option selected>#25062F12 — Staffa laterale</option>
+                </select>
+                        </div>
+
+                        <div class="field">
+                            <label class="field__label" for="activitySelect">Attività</label>
+                            <select id="activitySelect" class="select">
+                  <option>Taglio materiale</option>
+                  <option selected>Programmazione CAM</option>
+                  <option>Preparazione</option>
+                  <option>Altro</option>
+                </select>
+                        </div>
+
+                        <div class="field span2">
+                            <div class="field__label">Durata</div>
+                            <div class="quick">
+                                <button class="btn btn--ghost btn--mini quickAdd" data-min="15" type="button">+15m</button>
+                                <button class="btn btn--ghost btn--mini quickAdd" data-min="30" type="button">+30m</button>
+                                <button class="btn btn--ghost btn--mini quickAdd" data-min="45" type="button">+45m</button>
+                                <button class="btn btn--ghost btn--mini quickAdd" data-min="60" type="button">+1h</button>
+                                <button class="btn btn--ghost btn--mini quickAdd" data-min="75" type="button">+75m</button>
+                                <button class="btn btn--ghost btn--mini quickAdd" data-min="90" type="button">+90m</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="note">In futuro: rotella ore/minuti e campo note libero.</div>
+                </div>
+
+                <div class="sheet__actions">
+                    <label class="btn btn--ghost" for="sheetManual">Annulla</label>
+                    <button id="btnAddManual" class="btn btn--primary" type="button">Aggiungi</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SHEET: CLOSE WORK -->
+        <div class="sheet sheet--closework" role="dialog" aria-modal="true" aria-label="Chiudi lavorazione">
+            <label class="sheet__backdrop" for="sheetCloseWork" aria-hidden="true"></label>
+
+            <div class="sheet__panel">
+                <div class="sheet__top">
+                    <div>
+                        <div class="eyebrow">CHIUSURA SESSIONE</div>
+                        <div class="sheet__title">Chiudi lavorazione attuale</div>
+                        <div class="sheet__sub">
+                            Chiude la sessione (piazzamento). Le commesse possono restare <b>Da riprendere</b>.
+                        </div>
+                    </div>
+                    <label class="x" for="sheetCloseWork" aria-label="Chiudi">✕</label>
+                </div>
+
+                <div class="sheet__content">
+                    <div class="summary">
+                        <div class="summary__kpi">
+                            <div class="summary__k">Tempo sessione</div>
+                            <div id="cwSession" class="summary__v">0m</div>
+                        </div>
+                        <div class="summary__kpi">
+                            <div class="summary__k">Commesse collegate</div>
+                            <div id="cwJobs" class="summary__v">0</div>
+                        </div>
+                        <div class="summary__kpi">
+                            <div class="summary__k">Manuale oggi</div>
+                            <div id="cwManual" class="summary__v">0m</div>
+                        </div>
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <!-- Ripartizione tempo (compare solo se 2+ commesse) -->
+                    <div id="cwSplitBox" class="hidden">
+                        <div class="eyebrow">RIPARTIZIONE TEMPO</div>
+
+                        <div class="quick" style="margin-top: 10px;">
+                            <button id="cwPreset5050" class="btn btn--ghost btn--mini" type="button">50 / 50</button>
+                            <button id="cwPreset7030" class="btn btn--ghost btn--mini" type="button">70 / 30</button>
+                            <button id="cwPreset8020" class="btn btn--ghost btn--mini" type="button">80 / 20</button>
+                        </div>
+
+                        <div id="cwSplitList" style="margin-top: 12px;"></div>
+
+                        <div class="note" id="cwSplitNote" style="margin-top: 10px;">
+                            Totale: 100%
+                        </div>
+                    </div>
+
+                    <div class="note" id="cwNoSplitNote">
+                        Se ci sono più commesse, qui scegli la percentuale (es. 50/50).
+                    </div>
+                </div>
+
+                <div class="sheet__actions">
+                    <label class="btn btn--ghost" for="sheetCloseWork">Annulla</label>
+                    <button id="btnCloseWork" class="btn btn--ok" type="button">Chiudi lavorazione</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SHEET: END DAY -->
+        <div class="sheet sheet--endday" role="dialog" aria-modal="true" aria-label="Fine giornata">
+            <label class="sheet__backdrop" for="sheetEndDay" aria-hidden="true"></label>
+
+            <div class="sheet__panel">
+                <div class="sheet__top">
+                    <div>
+                        <div class="eyebrow">FINE GIORNATA</div>
+                        <div class="sheet__title">Chiudi giornata</div>
+                        <div class="sheet__sub">
+                            Esporta il registro di oggi. Le commesse non completate restano <b>Da riprendere domani</b>.
+                        </div>
+                    </div>
+                    <label class="x" for="sheetEndDay" aria-label="Chiudi">✕</label>
+                </div>
+
+                <div class="sheet__content">
+                    <div class="summary">
+                        <div class="summary__kpi">
+                            <div class="summary__k">Sessione oggi</div>
+                            <div id="edSession" class="summary__v">0m</div>
+                        </div>
+                        <div class="summary__kpi">
+                            <div class="summary__k">Manuale oggi</div>
+                            <div id="edManual" class="summary__v">0m</div>
+                        </div>
+                        <div class="summary__kpi">
+                            <div class="summary__k">Totale oggi</div>
+                            <div id="edTotal" class="summary__v">0m</div>
+                        </div>
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <div id="endDayList"></div>
+
+                    <div class="note">
+                        Qui scegli “Completata” o “Da riprendere”. Poi esporti e chiudi la giornata.
+                    </div>
+                </div>
+
+                <div class="sheet__actions">
+                    <label class="btn btn--ghost" for="sheetEndDay">Annulla</label>
+                    <button id="btnEndDay" class="btn btn--danger" type="button">Chiudi giornata</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="vendor/pdf.min.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
